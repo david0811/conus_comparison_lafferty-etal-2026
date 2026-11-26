@@ -24,7 +24,7 @@ def plot_total_uncertainty(
 
     # Index
     df_indexed = df.set_index(["gcm", "ssp", "member", "ensemble"]).sort_index()
-    df = df[df['ensemble'] != 'TGW']
+    df = df[df["ensemble"] != "TGW"]
     unique_combos = df_indexed.index.unique()
 
     # Plot timeseries
@@ -62,7 +62,7 @@ def plot_total_uncertainty(
     ax.text(
         xtext,
         ytext,
-        f"Entire meta-ensemble (467 simulations)",
+        "Entire meta-ensemble (467 simulations)",
         horizontalalignment="right",
         transform=ax.transAxes,
     )

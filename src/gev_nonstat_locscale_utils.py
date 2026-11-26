@@ -1,25 +1,23 @@
-from functools import partial
 import os
+from functools import partial
 from glob import glob
 
 import dask.array as da
 import numpy as np
 import xarray as xr
 from numba import jit
-from scipy.stats import genextreme as gev
 from scipy.optimize import minimize
-import sdfc_classes as sd
+from scipy.stats import genextreme as gev
 
+import sdfc_classes as sd
+from gev_utils import estimate_return_level, xr_estimate_return_level
 from lmom_utils import (
     pargev_numba,
     samlmom3_numba,
 )
-from gev_utils import xr_estimate_return_level, estimate_return_level
-
-from utils import roar_data_path as project_data_path
+from utils import check_data_length, get_starting_year, map_store_names
 from utils import roar_code_path as project_code_path
-from utils import map_store_names
-from utils import check_data_length, get_starting_year
+from utils import roar_data_path as project_data_path
 
 
 @jit(nopython=True, cache=True, parallel=False)
@@ -83,11 +81,14 @@ def nonstationary_optimizer(data, covariate, initial_params, bounds=True):
 
 
 def _fit_gev_1d_nonstationary(
-    data, expected_length, fit_method="mle", initial_params=None
+    data, expected_length, fit_method="mle", initial_params=None, n_pool=1
 ):
     """
     Fit non-stationary GEV to 1-dimensional data with both location and scale trends.
     Note we follow scipy convention of negating the shape parameter relative to other sources.
+
+    If n_pool > 1, data is assumed to be n_pool stacked series of equal length
+    (naive pooling), all sharing the same time covariate.
 
     Returns:
     --------
@@ -103,6 +104,9 @@ def _fit_gev_1d_nonstationary(
         f"data length is {len(data)}, expected {expected_length}"
     )
 
+    # Covariate: shared time index (repeated for each pooled series)
+    covariate = np.tile(np.arange(len(data) // n_pool), n_pool)
+
     # Fit
     result = False
     if fit_method == "mle":
@@ -115,7 +119,7 @@ def _fit_gev_1d_nonstationary(
         try:
             result = nonstationary_optimizer(
                 data=data,
-                covariate=np.arange(len(data)),
+                covariate=covariate,
                 initial_params=initial_params,
             )
             if np.isnan(result).any():
@@ -131,8 +135,8 @@ def _fit_gev_1d_nonstationary(
         for i in range(100):
             law_ns.fit(
                 data,
-                c_loc=np.arange(len(data)),
-                c_scale=np.arange(len(data)),
+                c_loc=covariate,
+                c_scale=covariate,
                 l_scale=sd.ULExponential(),
             )
             # if the first coefficient is not zero, we stop fitting
@@ -216,9 +220,11 @@ def _gev_parametric_bootstrap_1d_nonstationary(
     return_period_years,
     return_period_diffs,
     return_samples=False,
+    n_pool=1,
 ):
     """
     Generate parametric bootstrap samples for GEV with both location and scale trends.
+    If n_pool > 1, n_data is the total length of n_pool stacked series (naive pooling).
     """
     loc_intcp, loc_trend, log_scale_intcp, log_scale_trend, shape = params
     initial_params = [shape, loc_intcp, loc_trend, log_scale_intcp, log_scale_trend]
@@ -235,7 +241,7 @@ def _gev_parametric_bootstrap_1d_nonstationary(
     )
 
     # Check if scale becomes non-positive at any time point
-    covariate = np.arange(n_data)
+    covariate = np.tile(np.arange(n_data // n_pool), n_pool)
     scale_values = np.exp(log_scale_intcp + log_scale_trend * covariate)
 
     if np.any(scale_values <= 0):
@@ -260,6 +266,7 @@ def _gev_parametric_bootstrap_1d_nonstationary(
                 expected_length,
                 fit_method=fit_method,
                 initial_params=initial_params,
+                n_pool=n_pool,
             )
 
             # Return levels

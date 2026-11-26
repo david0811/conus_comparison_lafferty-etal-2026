@@ -123,8 +123,13 @@ def fit_gev_city(
     if stationary and nonstationary_scale:
         raise ValueError("nonstationary_scale=True is only valid when stationary=False")
 
-    if include_neighbors and not stationary:
-        raise ValueError("Non-stationary fits with neighbors not implemented")
+    if include_neighbors and not stationary and not nonstationary_scale:
+        raise ValueError(
+            "Non-stationary fits with neighbors only implemented with nonstationary_scale=True"
+        )
+
+    # Number of pooled series (center + 4 neighbors)
+    n_pool = 5 if include_neighbors else 1
 
     # Read and select data
     if include_neighbors:
@@ -154,7 +159,7 @@ def fit_gev_city(
         data = None
     else:
         data = _select_nonstationary_data(
-            df, ensemble, gcm, member, ssp, ssp_hist, years, metric_id
+            df, ensemble, gcm, member, ssp, ssp_hist, years, metric_id, include_neighbors
         )
         hist_data, proj_data = None, None
 
@@ -186,7 +191,7 @@ def fit_gev_city(
         expected_length = check_data_length(
             data, ensemble, gcm, ssp, years, include_neighbors=include_neighbors
         )
-        starting_year = 1970 if expected_length == 131 else 1950
+        starting_year = 1970 if expected_length // n_pool == 131 else 1950
         expected_length_hist, expected_length_proj = None, None
 
     # Fit GEV parameters
@@ -201,7 +206,7 @@ def fit_gev_city(
         )
     else:
         params = _fit_nonstationary_gev(
-            data, scalar, expected_length, fit_method, nonstationary_scale
+            data, scalar, expected_length, fit_method, nonstationary_scale, n_pool
         )
         hist_params, proj_params = None, None
 
@@ -225,6 +230,7 @@ def fit_gev_city(
             periods_for_level,
             return_period_years,
             return_period_diffs,
+            n_pool,
         )
 
     # Calculate return levels
@@ -305,7 +311,7 @@ def _select_stationary_data(
 
 
 def _select_nonstationary_data(
-    df, ensemble, gcm, member, ssp, ssp_hist, years, metric_id
+    df, ensemble, gcm, member, ssp, ssp_hist, years, metric_id, include_neighbors=False
 ):
     """Select data for non-stationary fits."""
     _, var_id = metric_id.split("_")
@@ -318,6 +324,11 @@ def _select_nonstationary_data(
         & (df["time"] >= years[0])
         & (df["time"] <= years[1])
     ]
+
+    if include_neighbors:
+        # Stack series point-by-point (each in time order), filling any missing points
+        df_sel = fill_missing_points(df_sel, var_id)
+        df_sel = df_sel.sort_values(["point", "time"], kind="stable")
 
     return df_sel[var_id].to_numpy()
 
@@ -340,7 +351,7 @@ def _fit_stationary_gev(
 
 
 def _fit_nonstationary_gev(
-    data, scalar, expected_length, fit_method, nonstationary_scale
+    data, scalar, expected_length, fit_method, nonstationary_scale, n_pool=1
 ):
     """Fit non-stationary GEV parameters."""
     if nonstationary_scale:
@@ -349,6 +360,7 @@ def _fit_nonstationary_gev(
             data=scalar * data,
             expected_length=expected_length,
             fit_method=fit_method,
+            n_pool=n_pool,
         )
     else:
         # Fit with only location non-stationary (original behavior)
@@ -377,6 +389,7 @@ def _perform_bootstrap(
     periods_for_level,
     return_period_years,
     return_period_diffs,
+    n_pool=1,
 ):
     """Perform bootstrap sampling."""
     if stationary:
@@ -422,6 +435,7 @@ def _perform_bootstrap(
                     return_period_years=return_period_years,
                     return_period_diffs=return_period_diffs,
                     return_samples=True,
+                    n_pool=n_pool,
                 )
             )
         else:

@@ -14,7 +14,7 @@ def read_loca(
     regrid_method,
     proj_slice,
     hist_slice,
-    stationary
+    stationary,
     stat_name,
     fit_method,
     bootstrap,
