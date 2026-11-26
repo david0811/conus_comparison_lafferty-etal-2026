@@ -70,7 +70,7 @@ plt.rcParams["axes.linewidth"] = 1.5
 # ## Settings
 
 # %%
-city = "chicago"  # any key of utils.city_list
+city = "denver"  # any key of utils.city_list
 analysis_type = "extremes"  # "extremes": change in GEV return level; "trends": linear trend in bulk variables
 metric_ids = ["max_tasmax", "min_tasmin", "max_pr"]  # extremes (gev_metric_ids)
 trend_metrics = ["avg_tas", "sum_pr"]  # trends (trend_metric_ids)
@@ -120,6 +120,8 @@ all_color = "0.6"
 
 # Uncertainty types shown, in the order and with the labels of the main figures
 uc_types = ["ssp_uc", "gcm_uc", "iv_uc", "dsc_uc", "fit_uc"]
+if analysis_type == "trends":
+    uc_types.remove("fit_uc")  # fit uncertainty not of interest for trends
 uc_ticklabels = [pu.uc_labels[u if u != "fit_uc" else "fit_uc_mean"].replace(" ", "\n") for u in uc_types]
 
 # %% [markdown]
@@ -212,40 +214,51 @@ def plot_iv_by_gcm(ax, df_groups, ensembles=("LOCA2", "GARD-LENS")):
     ax.set_ylim(bottom=0)
 
 
-fig = plt.figure(figsize=(4.5 * len(metric_ids), 13), layout="constrained")
-subfig_a, subfig_b = fig.subfigures(2, 1, height_ratios=[2, 1.3])
+def plot_conditional_uc(metric_ids, file_suffix=""):
+    """Full figure for the given metrics (one column each)."""
+    fig = plt.figure(figsize=(4.5 * len(metric_ids), 5 * max(len(metric_ids), 2)), layout="constrained")
+    subfig_a, subfig_b = fig.subfigures(2, 1, height_ratios=[2, 1.3])
 
-# a) Conditional on SSP and method
-axs = subfig_a.subplots(2, len(metric_ids), sharex=True)
-axs = axs.reshape(2, -1)
-for idm, metric_id in enumerate(metric_ids):
-    plot_conditional_bars(axs[0, idm], groups[metric_id], "ssp", pu.ssp_colors, pu.ssp_labels)
-    plot_conditional_bars(axs[1, idm], groups[metric_id], "ensemble", ensemble_colors)
-    axs[0, idm].set_title(pu.title_labels[metric_id])
-    for ax in axs[:, idm]:
-        ax.set_ylabel(f"95% range {unit_labels[metric_id]}")
-axs[0, -1].legend(title="Conditional on SSP", fontsize=9, title_fontsize=9, loc="upper left")
-axs[1, -1].legend(title="Conditional on method", fontsize=9, title_fontsize=9, loc="upper left")
-subfig_a.suptitle("a) Conditional on SSP (top) and downscaling method (bottom)", x=0.03, ha="left", fontsize=16, fontstyle='italic')
+    # a) Conditional on SSP and method
+    axs = subfig_a.subplots(2, len(metric_ids), sharex=True)
+    axs = axs.reshape(2, -1)
+    for idm, metric_id in enumerate(metric_ids):
+        plot_conditional_bars(axs[0, idm], groups[metric_id], "ssp", pu.ssp_colors, pu.ssp_labels)
+        plot_conditional_bars(axs[1, idm], groups[metric_id], "ensemble", ensemble_colors)
+        axs[0, idm].set_title(pu.title_labels[metric_id])
+        for ax in axs[:, idm]:
+            ax.set_ylabel(f"95% range {unit_labels[metric_id]}")
+    axs[0, 0].legend(title="Conditional on SSP", fontsize=9, title_fontsize=9, loc="upper right")
+    axs[1, 0].legend(title="Conditional on method", fontsize=9, title_fontsize=9, loc="upper center")
+    subfig_a.suptitle("a) Conditional on SSP (top) and downscaling method (bottom)", x=0.03, ha="left", fontsize=16, fontstyle='italic')
 
-# b) Internal variability by GCM
-axs = subfig_b.subplots(1, len(metric_ids))
-for idm, metric_id in enumerate(metric_ids):
-    plot_iv_by_gcm(axs[idm], groups[metric_id])
-    axs[idm].set_ylabel(f"95% range {unit_labels[metric_id]}")
-handles, labels = axs[0].get_legend_handles_labels()
-subfig_b.legend(handles, labels, loc="outside lower center", ncol=len(labels), fontsize=10)
-subfig_b.suptitle("b) Internal variability by GCM and SSP", x=0.03, ha="left", fontsize=16, fontstyle='italic')
+    # b) Internal variability by GCM
+    axs = subfig_b.subplots(1, len(metric_ids))
+    for idm, metric_id in enumerate(metric_ids):
+        plot_iv_by_gcm(axs[idm], groups[metric_id])
+        axs[idm].set_ylabel(f"95% range {unit_labels[metric_id]}")
+    handles, labels = axs[0].get_legend_handles_labels()
+    subfig_b.legend(handles, labels, loc="outside lower center", ncol=len(labels), fontsize=10)
+    subfig_b.suptitle("b) Internal variability by GCM and SSP", x=0.03, ha="left", fontsize=16, fontstyle='italic')
 
-fig.suptitle(
-    f"{pu.city_names[city]}: conditional uncertainty in {change_str} "
-    f"({fit_str})",
-    fontweight="bold",
-    fontsize=18
-)
+    fig.suptitle(
+        f"{pu.city_names[city]}: conditional uncertainty in {change_str} "
+        f"({fit_str})",
+        fontweight="bold",
+        fontsize=18
+    )
 
-if store:
-    plt.savefig(f"{project_code_path}/figs/si/{city}_conditional_uc_{store_str}.pdf", bbox_inches="tight")
-plt.show()
+    if store:
+        plt.savefig(f"{project_code_path}/figs/si/{city}_conditional_uc_{store_str}{file_suffix}.pdf", bbox_inches="tight")
+    plt.show()
+
+
+# %%
+plot_conditional_uc(metric_ids)
+
+# %%
+# Or one figure per metric, e.g.
+# for metric_id in metric_ids:
+#     plot_conditional_uc([metric_id], file_suffix=f"_{metric_id}")
 
 # %%
