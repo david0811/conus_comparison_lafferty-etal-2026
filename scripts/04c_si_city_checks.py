@@ -46,9 +46,6 @@ plt.rcParams["pdf.fonttype"] = 42
 plt.rcParams["axes.linewidth"] = 1.5
 
 
-# %% [markdown]
-# ## Useful plotting functions
-
 # %%
 def plot_city_metrics(city, metric_ids, plot_col, fit_method, stationary, limits=None, store=True, legend=0, read_samples=True, title=None):
     # Make axes
@@ -80,13 +77,8 @@ def plot_city_metrics(city, metric_ids, plot_col, fit_method, stationary, limits
         plt.show()
 
 
-# %% [markdown]
-# # Checks
-
-# %% [markdown] jp-MarkdownHeadingCollapsed=true
-# ### All cities
-
 # %%
+# Plot all cities
 fig, ax = plt.subplots(subplot_kw=dict(projection=ccrs.LambertConformal()))
 
 for coords in city_list.values():
@@ -103,7 +95,7 @@ ax.stock_img()
 plt.show()
 
 # %% [markdown]
-# ### Robustness checks
+# ### Bootstrap sample size robustness checks
 
 # %%
 # Stationary check
@@ -219,8 +211,8 @@ for idx, metric_id in enumerate(gev_metric_ids[:3]):
 fig.suptitle('Fit uncertainty: Change in 100-year return level from 1975 to 2075; non-stationary GEV (1950-2100)', fontweight='bold', fontsize=14)
 plt.savefig('../figs/si/city_nboot_check_nonstat_diff.pdf', bbox_inches='tight')
 
-# %% [markdown] jp-MarkdownHeadingCollapsed=true
-# ### Cities
+# %% [markdown]
+# ### Detailed results plot
 
 # %%
 city = 'boston'
@@ -270,69 +262,99 @@ plot_city_metrics(city, metric_ids, plot_col, fit_method, stationary,
                   title = '(stationary GEV, 2050-2100 change from 1950-2014)',
                   legend=1)
 
+
 # %% [markdown]
 # # Regionalization
 
 # %%
-plt.rcParams["font.size"] = 10
-
-# Plot
-plot_col = '100yr_return_level_diff'
-
-# cities = ['boston', 'chicago', 'denver', 'houston', 'nyc']
-cities = list(city_list.keys())
-metric_id = 'max_pr'
-
-fig, axs = plt.subplots(7, 3,
-                        figsize=(11,14), 
-                        layout='constrained',
-                        sharex=False)
-axs = axs.flatten()
-
-for idc, city in enumerate(cities):
-    ax = axs[idc+1]
-    # Read example
-    df_main = pd.read_csv(f'{project_data_path}/extreme_value/cities/original_grid/freq/{city}_{metric_id}_1950-2014_2050-2100_lmom_stat_nbootproj1000_nboothist1_samples.csv')
-    df_neighbors = pd.read_csv(f'{project_data_path}/extreme_value/cities/original_grid/freq/{city}_{metric_id}_1950-2014_2050-2100_lmom_stat_nbootproj1000_nboothist1_samples_neighbors.csv')
+def plot_regionalization_check(metric_id, plot_col, file_main, file_neighbors, title, store_path=None):
+    """
+    Compare uncertainty decomposition with and without nearest-neighbor pooling for all cities.
+    """
+    plt.rcParams["font.size"] = 10
     
-    # Get main
-    df_res_main = sacu.calculate_df_uc(df_main, '100yr_return_level_diff')
-    df_res_main['pooling'] = 'None'
-    
-    # Get neighbors
-    df_res_neighbors = sacu.calculate_df_uc(df_neighbors, '100yr_return_level_diff')
-    df_res_neighbors['pooling'] = '4NN'
-    
-    df_res = pd.concat([df_res_main, df_res_neighbors], ignore_index=True)
-    
-    # Plot
-    df_res_plot = df_res[df_res["uncertainty_type"].isin(pu.uc_labels.keys())].pivot(
-        index='uncertainty_type',
-        columns='pooling',
-        values='mean')
-    
-    df_res_plot.plot.bar(ax=ax)
+    cities = list(city_list.keys())
 
-    # Tidy
-    ax.set_xticklabels('')
-    ax.set_xlabel('')
-    ax.grid(alpha=0.5)
-    ax.set_ylabel('')
-    ax.set_title(pu.city_names[city])
-    handles, labels = ax.get_legend_handles_labels()
-    ax.get_legend().remove()
+    fig, axs = plt.subplots(7, 3,
+                            figsize=(11,14), 
+                            layout='constrained',
+                            sharex=False)
+    axs = axs.flatten()
 
-# Single legend
-axs[0].set_axis_off()
-axs[0].legend(handles=handles, labels=labels, loc='center', title='Pooling:')
+    for idc, city in enumerate(cities):
+        ax = axs[idc+1]
+        # Read example
+        df_main = pd.read_csv(f'{project_data_path}/extreme_value/cities/original_grid/freq/{file_main.format(city=city, metric_id=metric_id)}')
+        df_neighbors = pd.read_csv(f'{project_data_path}/extreme_value/cities/original_grid/freq/{file_neighbors.format(city=city, metric_id=metric_id)}')
+        
+        # Get main
+        df_res_main = sacu.calculate_df_uc(df_main, plot_col)
+        df_res_main['pooling'] = 'None'
+        
+        # Get neighbors
+        df_res_neighbors = sacu.calculate_df_uc(df_neighbors, plot_col)
+        df_res_neighbors['pooling'] = '4NN'
+        
+        df_res = pd.concat([df_res_main, df_res_neighbors], ignore_index=True)
+        
+        # Plot (calculate_df_uc names fit uncertainty "fit_uc"; order: scenario, response, IV, downscaling, fit)
+        df_res['uncertainty_type'] = df_res['uncertainty_type'].replace({'fit_uc': 'fit_uc_mean'})
+        df_res_plot = df_res[df_res["uncertainty_type"].isin(pu.uc_labels.keys())].pivot(
+            index='uncertainty_type',
+            columns='pooling',
+            values='mean').reindex(list(pu.uc_labels.keys()))
+        
+        df_res_plot.plot.bar(ax=ax)
 
-for ax in axs[-3:]:
-    ax.set_xticklabels([pu.uc_labels[uc_type].replace(" ", "\n") for uc_type in df_res_plot.index], rotation=-45)
+        # Tidy
+        ax.set_xticklabels('')
+        ax.set_xlabel('')
+        ax.grid(alpha=0.5)
+        ax.set_ylabel('')
+        ax.set_title(pu.city_names[city])
+        handles, labels = ax.get_legend_handles_labels()
+        ax.get_legend().remove()
 
-fig.supylabel(f"Uncertainty {pu.gev_labels[metric_id]}")
-fig.suptitle(f'{pu.title_labels[metric_id]} 100-year return level; 2050-2100 change from 1950-2014; stationary GEV', fontweight='bold', fontsize=14)
+    # Single legend
+    axs[0].set_axis_off()
+    axs[0].legend(handles=handles, labels=labels, loc='center', title='Pooling:')
 
-plt.savefig(f'../figs/si/{metric_id}_city_4nn_check_stat_change.pdf', bbox_inches='tight')
+    for ax in axs[-3:]:
+        ax.set_xticklabels([pu.uc_labels[uc_type].replace(" ", "\n") for uc_type in df_res_plot.index], rotation=-45)
+
+    fig.supylabel(f"Uncertainty {pu.gev_labels[metric_id]}")
+    fig.suptitle(f'{pu.title_labels[metric_id]} {title}', fontweight='bold', fontsize=14)
+
+    if store_path is not None:
+        plt.savefig(store_path, bbox_inches='tight')
+    else:
+        plt.show()
+
+# %%
+# Stationary GEV
+for metric_id in ['max_tasmax', 'min_tasmin', 'max_pr']:
+    plot_regionalization_check(
+        metric_id = metric_id,
+        plot_col = '100yr_return_level_diff',
+        file_main = '{city}_{metric_id}_1950-2014_2050-2100_lmom_stat_nbootproj1000_nboothist1_samples.csv',
+        file_neighbors = '{city}_{metric_id}_1950-2014_2050-2100_lmom_stat_nbootproj1000_nboothist1_samples_neighbors.csv',
+        title = '100-year return level; 2050-2100 change from 1950-2014; stationary GEV',
+        store_path = f'../figs/si/{metric_id}_city_4nn_check_stat_change.pdf'
+    )
+
+# %%
+# Non-stationary GEV (location & scale trend), all metrics
+n_boot = 100
+
+for metric_id in ['max_tasmax', 'min_tasmin', 'max_pr']:
+    plot_regionalization_check(
+        metric_id = metric_id,
+        plot_col = '100yr_return_level_diff_2075-1975',
+        file_main = '{city}_{metric_id}_1950-2100_mle_nonstat_scale_nboot' + str(n_boot) + '_samples.csv',
+        file_neighbors = '{city}_{metric_id}_1950-2100_mle_nonstat_scale_nboot' + str(n_boot) + '_samples_neighbors.csv',
+        title = '100-year return level; 2075 change from 1975; non-stationary GEV',
+        store_path = f'../figs/si/{metric_id}_city_4nn_check_nonstat_change.pdf'
+    )
 
 # %%
 # # Plot

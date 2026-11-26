@@ -18,7 +18,7 @@ import warnings
 import numpy as np
 import pandas as pd
 import dask
-import gev_bayes_utils as gevbu
+# import gev_bayes_utils as gevbu
 import gev_city_utils as gevcu
 import sa_city_utils as sacu
 import trend_utils as tu
@@ -43,7 +43,7 @@ cluster = SLURMCluster(
     walltime="06:00:00",
 )
 
-cluster.scale(25)
+cluster.scale(20)
 
 from dask.distributed import Client
 client = Client(cluster)
@@ -80,7 +80,7 @@ for city in city_list:
         for n_boot in [250, 1000]:
             tu.trend_fit_city(metric_id, city, n_boot=n_boot)
 
-# %% [markdown]
+# %% [markdown] jp-MarkdownHeadingCollapsed=true
 # ## Stationary GEV with bootstrap
 
 # %% [markdown]
@@ -233,7 +233,7 @@ for city in city_list:
         df_out.to_csv(f"{project_data_path}/extreme_value/cities/original_grid/freq/{file_name}", index=False)
         df_out = []
 
-# %% [markdown] jp-MarkdownHeadingCollapsed=true
+# %% [markdown]
 # ## Non-stationary GEV with bootstrap
 
 # %% [markdown] jp-MarkdownHeadingCollapsed=true
@@ -326,6 +326,33 @@ for city in city_list.keys():
                             n_boot_proj = n_boot,
                             return_samples = True,
                             nonstationary_scale = nonstationary_scale))
+
+_ = dask.compute(*delayed)
+
+# %% [markdown]
+# #### Naive pooling (center + 4 neighbors)
+
+# %%
+# Main ensemble: pooled over nearest neighbors
+fit_method = 'mle'
+stationary = False
+nonstationary_scale = True
+n_boot = 100  # number of bootstrap samples
+
+# Loop through all
+delayed = []
+
+for city in city_list.keys():
+    for metric_id in gev_metric_ids[:3]:
+        delayed.append(dask.delayed(gevcu.fit_ensemble_gev_city)
+                       (city=city,
+                        metric_id=metric_id,
+                        stationary=stationary,
+                        fit_method=fit_method,
+                        n_boot_proj = n_boot,
+                        return_samples = True,
+                        nonstationary_scale = nonstationary_scale,
+                        include_neighbors = True))
 
 _ = dask.compute(*delayed)
 
