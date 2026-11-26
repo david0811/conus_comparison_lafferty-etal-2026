@@ -57,10 +57,6 @@ pu.plot_uc_rank_maps(
 )
 
 # %%
-import importlib
-importlib.reload(pu)
-
-# %%
 # UC rank maps: stat diff
 pu.plot_uc_rank_maps(
     plot_metric_ids=["max_tasmax", "min_tasmin", "max_pr"],
@@ -68,7 +64,7 @@ pu.plot_uc_rank_maps(
     hist_slice="1950-2014",
     stationary=True,
     fit_method='lmom',
-    stat_str='stat',
+    stat_str = 'stat',
     time_str = 'diff',
     title = "Uncertainty ranking for change in 100-year return level (1950-2014 to 2050-100; stationary GEV)",
     store_path = f"{project_code_path}/figs/si/uc_rankings_100yr_stat_diff.png"
@@ -105,6 +101,7 @@ pu.plot_ensemble_mean_uq(
     proj_slice = '2015-2100',
     height_ratios = [1,1.35],
     plot_fit_uc=False,
+    norm = 'relative',
     x_title=0.01,
     a_y_title=1.12,
     a_y_titles=1.11,
@@ -135,10 +132,6 @@ for metric_id in ['avg_tas', 'sum_pr']:
         store_path = f"{project_code_path}/figs/si/ensemble_ssp_{metric_id}_trend.png")
 
 # %%
-import importlib
-importlib.reload(pu)
-
-# %%
 # Figure 2 equivalent but for levels
 plt.rcParams["font.size"] = 12
 for proj_slice in ['2040-2060', '2080-2100']:
@@ -150,6 +143,7 @@ for proj_slice in ['2040-2060', '2080-2100']:
         summary_title = f'Ensemble mean climatology ({proj_slice}) and associated uncertainty',
         proj_slice = proj_slice,
         plot_fit_uc = False,
+        norm = 'relative',
         height_ratios = [1.2, 2],
         x_title=0.01,
         a_y_titles=0.98,
@@ -202,10 +196,6 @@ for metric_id in ['max_tasmax', 'min_tasmin', 'max_pr']:
         time_str='diff',
         analysis_type='extreme_value',
         store_path = f"{project_code_path}/figs/si/ensemble_ssp_{metric_id}_stat_diff.png")
-
-# %%
-import importlib
-importlib.reload(pu)
 
 # %%
 # Levels + uncertainty, stationary GEV
@@ -264,6 +254,7 @@ pu.plot_ensemble_mean_uq(
     hist_slice='1950-2014',
     return_period=100,
     fit_method='lmom',
+    norm = 'relative',
     vmax_uc=60,
     stationary=True,
     stat_str='stat',
@@ -286,6 +277,7 @@ pu.plot_ensemble_mean_uq(
     analysis_type='extreme_value',
     summary_title="a) Ensemble mean 100-year return level and associated uncertainty (2075; non-stationary GEV)",
     time_str = '2075',
+    norm = 'relative',
     height_ratios = [1,1.35],
     x_title=0.01,
     a_y_title=1.12,
@@ -309,6 +301,7 @@ pu.plot_ensemble_mean_uq(
     hist_slice=None,
     return_period=100,
     fit_method='lmom',
+    norm = 'relative',
     vmax_uc=60,
     stationary=True,
     stat_str='stat',
@@ -337,6 +330,7 @@ pu.plot_ensemble_mean_uq(
     hist_slice=None,
     return_period=100,
     fit_method='mle',
+    norm = 'relative',
     vmax_uc=80,
     stationary=False,
     height_ratios = [1,1],
@@ -362,6 +356,7 @@ pu.plot_ensemble_mean_uq(
     summary_title = 'a) Ensemble mean trend (2015-2100) and associated uncertainty',
     proj_slice = '2015-2100',
     plot_fit_uc=False,
+    norm = 'relative',
     height_ratios = [1,1],
     x_title=0.01,
     a_y_title=1.25,
